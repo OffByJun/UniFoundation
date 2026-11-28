@@ -8,127 +8,112 @@ using UI.Lib.Animation;
 using UniFoundation.Scripts.Shared;
 using UniFoundation.Scripts.UI.Component.Interface;
 using UniFoundation.Scripts.UI.Component.Type;
+using Unity.VisualScripting;
 using UnityEngine;
 
 namespace UniFoundation.Scripts.UI.Component
 {
     public class ComponentBase : GameBehaviour, IUIComponent
     {
-        private CancellationTokenSource animCTS;
         protected UIState UIState;
         protected bool isInited;
+        // protected bool isInitializing;
+        // 추후 비동기
 
         public UIState GetUIState => UIState;
         public bool EqualState(UIState state) => UIState == state;
 
-        [SerializeField] private List<AnimationBase> showAnims = new();
-        [SerializeField] private List<AnimationBase> hideAnims = new();
-        
-        
+        [SerializeField] private List<AnimateBase> showAnims = new();
+        [SerializeField] private List<AnimateBase> hideAnims = new();
+
+        private AnimationProcessor _processor;
+        private UIState stateTemp = UIState.Hidden;
+
+
         #region Internal Methods
-        
+
         public void Initialize()
         {
             if (isInited) return;
             
-            Init(() =>
-            {
-                isInited = true;
-            });
+            _processor = new AnimationProcessor();
+            
+            Init(() => { isInited = true; });
         }
 
         public void OnShow()
         {
             if (EqualState(UIState.Entering) || EqualState(UIState.Visible) || !isInited) return;
 
+            CancelAnimation();
+            
             UIState = UIState.Entering;
-            var token = CreateAnimationToken();
 
             Open();
 
-            int remain = showAnims.Count;
-            
-            foreach (var anim in showAnims)
+            var temp = Animation(showAnims, () =>
             {
-                Animation(token, anim)?.IsComplete(() =>
-                {
-                    if (token.IsCancellationRequested) return;
-                    
-                    if (--remain <= 0) 
-                        UIState = UIState.Visible;
-                });
-            }
-            
-            if (remain <= 0)
                 UIState = UIState.Visible;
+                stateTemp = UIState.Visible;
+            });
         }
 
         public void OnHide()
         {
             if (EqualState(UIState.Exiting) || EqualState(UIState.Hidden) || !isInited) return;
+
+            CancelAnimation();
             
             UIState = UIState.Exiting;
-            var token = CreateAnimationToken();
-            
+
             Close();
-            
-            int remain = hideAnims.Count;
-            
-            foreach (var anim in hideAnims)
+
+            var temp = Animation(hideAnims, () =>
             {
-                Animation(token, anim)?.IsComplete(() =>
-                {
-                    if (token.IsCancellationRequested) return;
-                    
-                    if (--remain <= 0) 
-                        UIState = UIState.Hidden;
-                });
-            }
-            
-            if (remain <= 0)
                 UIState = UIState.Hidden;
+                stateTemp = UIState.Hidden;
+            });
         }
 
         public void Clear()
         {
             if (!isInited) return;
-            
+
             CancelAnimation();
             Release();
         }
-
-        public AnimationBase Animation(CancellationToken token, AnimationBase animClip)
+        
+        public ComponentBase CancelAnimation()
         {
-            if (!isInited || animClip == null || token.IsCancellationRequested) return null;
+            _processor?.Stop();
 
-            token.Register(animClip.Pause);
+            UIState = stateTemp;
             
-            animClip.Start();
-            return animClip;
+            return this;
         }
 
-        private CancellationToken CreateAnimationToken()
+        private AnimationProcessor Animation(List<AnimateBase> animClip, Action callback = null)
         {
-            CancelAnimation();
+            if (!isInited) return _processor;
 
-            animCTS = new CancellationTokenSource();
-            return animCTS.Token;
-        }
+            if (animClip == null || animClip.Count == 0)
+            {
+                callback?.Invoke();
+                return _processor;
+            }
 
-        private void CancelAnimation()
-        {
-            animCTS?.Cancel();
-            animCTS?.Dispose();
+            _processor?.Start(animClip, callback);
 
-            animCTS = null;
+            return _processor;
         }
 
         #endregion
-        
+
         #region APIs
 
         public virtual void Init(Action onComplete = null)
         {
+            onComplete?.Invoke();
         }
 
         /// <summary>
