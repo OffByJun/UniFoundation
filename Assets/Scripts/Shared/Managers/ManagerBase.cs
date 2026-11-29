@@ -1,16 +1,16 @@
 ﻿using System;
+using Core.DIContainer.Data;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace UniFoundation.Scripts.Shared.Managers
 {
-    [DefaultExecutionOrder(-1)]
     public abstract class ManagerBase<T> : GameBehaviour where T : ManagerBase<T>
     {
         public static T Instance { get; private set; }
 
         public bool IsInitialized() => Instance != null;
-
+        
         public void Initialize()
         {
             if (Instance != null)
