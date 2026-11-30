@@ -23,7 +23,7 @@ namespace UniFoundation.Scripts.Core.EventBus
 
             if (!events.TryGetValue(type, out var exist))
             {
-                exist = new EventContainer<Type>();
+                exist = new EventContainer<T>();
                 events.Add(type, exist);
             }
 
@@ -59,7 +59,7 @@ namespace UniFoundation.Scripts.Core.EventBus
 
             if (!events.TryGetValue(type, out var exist))
             {
-                exist = new EventContainer<Type>();
+                exist = new EventContainer<T>();
                 events.Add(type, exist);
             }
             else return false;
